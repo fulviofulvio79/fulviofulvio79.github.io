@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calcolatore Orario Lavoro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, Arial, sans-serif; }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .animate-slideInRight { animation: slideInRight 0.3s ease-out forwards; }
+    .shadow-custom { box-shadow: 0 5px 15px -3px rgba(0,0,0,0.08), 0 2px 4px -2px rgba(0,0,0,0.04); }
+    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-cyan-50 p-4">
+  <div id="toastContainer" class="fixed top-5 right-5 z-50"></div>
+
+  <div class="w-full max-w-2xl bg-white rounded-2xl shadow-xl border border-gray-100 shadow-custom">
+    <div class="p-8 border-b border-gray-100 text-center space-y-2 pb-6">
+      <div class="mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-2 shadow-xl" style="background-color:#000033;">
+        <span class="text-white text-3xl" aria-hidden="true">🕒</span>
+      </div>
+      <h1 class="text-3xl font-extrabold" style="color:#000033;">Ora Esatta</h1>
+      <p class="text-base text-gray-500">Calcola l'orario di uscita in base all'orario della pausa pranzo flessibile.</p>
+    </div>
+
+    <div class="p-8 space-y-8">
+      <form id="calcoloForm">
+        <div class="space-y-6">
+          <div class="space-y-2">
+            <label for="entrata" class="text-sm font-medium text-gray-700 flex items-center gap-2">
+              <span aria-hidden="true" style="color:#ff6900;">🕒</span>
+              Orario di Entrata
+            </label>
+            <input id="entrata" type="text" placeholder="HH:MM" required pattern="^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$" title="Formato richiesto: HH:MM (es. 13:30)" class="w-full h-11 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors bg-white text-gray-800" />
+          </div>
+
+          <div class="grid gap-6 sm:grid-cols-2">
+            <div class="space-y-2">
+              <label for="inizioPausa" class="text-sm font-medium text-gray-700 flex items-center gap-2">
+                <span aria-hidden="true" style="color:#ff6900;">🕒</span>
+                Inizio Pausa Pranzo
+              </label>
+              <input id="inizioPausa" type="text" placeholder="HH:MM" required pattern="^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$" title="Formato richiesto: HH:MM (es. 13:30)" class="w-full h-11 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors bg-white text-gray-800" />
+            </div>
+            <div class="space-y-2">
+              <label for="finePausa" class="text-sm font-medium text-gray-700 flex items-center gap-2">
+                <span aria-hidden="true" style="color:#ff6900;">🕒</span>
+                Fine Pausa Pranzo
+              </label>
+              <input id="finePausa" type="text" placeholder="HH:MM" required pattern="^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$" title="Formato richiesto: HH:MM (es. 13:30)" class="w-full h-11 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors bg-white text-gray-800" />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-4 pt-2">
+            <button id="btnCalcola" type="submit" class="flex-1 h-12 rounded-xl text-base font-semibold transition-all shadow-lg hover:shadow-xl active:scale-[0.98] text-white" style="background-color:#ff6900;">
+              🕒 Calcola Ora di Uscita
+            </button>
+            <button id="btnReset" type="button" class="flex-1 h-12 px-6 rounded-xl text-base font-semibold transition-all shadow-lg hover:shadow-xl active:scale-[0.98] border border-gray-300 text-gray-700 bg-white hover:bg-gray-50">
+              Reset
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div id="result" class="hidden rounded-2xl border border-green-200 bg-green-50 p-6">
+        <div class="flex flex-col items-center gap-4">
+          <div class="flex items-center gap-4">
+            <span class="text-3xl text-green-600" aria-hidden="true">✅</span>
+            <div class="text-center">
+              <p class="text-sm font-semibold text-gray-500">Ora di uscita prevista</p>
+              <p id="uscitaText" class="text-5xl font-extrabold text-green-700"></p>
+              <p id="pausaText" class="text-sm text-gray-400 mt-1"></p>
+            </div>
+          </div>
+          <div id="permessoBox" class="hidden w-full pt-4 border-t border-green-200 mt-4">
+            <div class="flex items-center justify-center gap-2">
+              <span class="text-xl text-yellow-600" aria-hidden="true">⚠️</span>
+              <div class="text-center">
+                <p class="text-sm font-semibold text-gray-500">Minuti di permesso utilizzati</p>
+                <p id="permessoText" class="text-2xl font-bold text-yellow-700"></p>
+                <p class="text-xs text-gray-400 mt-1">Regole di gestione permessi (es. Pausa &gt; 90 min o fine pausa &gt; 14:30)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 p-4 rounded-lg bg-blue-50 border border-blue-200 text-xs text-gray-600 leading-relaxed">
+        <p class="text-center mb-2 font-semibold text-blue-800">Regole di calcolo applicate:</p>
+        <ul class="list-disc list-inside ml-4 text-left space-y-1 text-gray-700">
+          <li>Tempo di lavoro standard: <strong>8 ore</strong> (480 minuti).</li>
+          <li>La pausa minima obbligatoria considerata è di <strong>30 minuti</strong>.</li>
+          <li>Il tempo di permesso è il <strong>massimo</strong> tra:
+            <ul class="list-disc list-inside ml-4 mt-1">
+              <li>Minuti di pausa eccedenti <strong>90 minuti</strong> (1h 30m).</li>
+              <li>Minuti in cui la fine pausa eccede le <strong>14:30</strong>.</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const entrata = document.getElementById('entrata');
+    const inizioPausa = document.getElementById('inizioPausa');
+    const finePausa = document.getElementById('finePausa');
+    const form = document.getElementById('calcoloForm');
+    const btnReset = document.getElementById('btnReset');
+    const btnCalcola = document.getElementById('btnCalcola');
+    const result = document.getElementById('result');
+    const uscitaText = document.getElementById('uscitaText');
+    const pausaText = document.getElementById('pausaText');
+    const permessoBox = document.getElementById('permessoBox');
+    const permessoText = document.getElementById('permessoText');
+    const toastContainer = document.getElementById('toastContainer');
+
+    btnCalcola.addEventListener('mouseover', () => btnCalcola.style.backgroundColor = '#e55d00');
+    btnCalcola.addEventListener('mouseout', () => btnCalcola.style.backgroundColor = '#ff6900');
+
+    function formatTimeInput(value) {
+      let digits = value.replace(/\D/g, '').substring(0, 4);
+      if (digits.length > 2) return `${digits.substring(0, 2)}:${digits.substring(2, 4)}`;
+      return digits;
+    }
+
+    [entrata, inizioPausa, finePausa].forEach(input => {
+      input.addEventListener('input', e => { e.target.value = formatTimeInput(e.target.value); });
+    });
+
+    function toMinutes(time) {
+      if (!time) return 0;
+      const [h, m] = time.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function toTimeString(minutes) {
+      const totalMinutes = ((minutes % (24 * 60)) + (24 * 60)) % (24 * 60);
+      const ore = Math.floor(totalMinutes / 60);
+      const minuti = totalMinutes % 60;
+      return `${String(ore).padStart(2, '0')}:${String(minuti).padStart(2, '0')}`;
+    }
+
+    function isValidTime(t) {
+      return /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(t);
+    }
+
+    function showToast(type, message, description) {
+      const wrap = document.createElement('div');
+      wrap.className = `max-w-sm w-full mb-3 rounded-lg shadow-lg animate-slideInRight ${type === 'success' ? 'bg-green-50 border border-green-200 text-green-800' : 'bg-red-50 border border-red-200 text-red-800'}`;
+      wrap.innerHTML = `
+        <div class="p-4 flex items-start space-x-3">
+          <div class="flex-shrink-0 ${type === 'success' ? 'text-green-500' : 'text-red-500'}">${type === 'success' ? '✅' : '⚠️'}</div>
+          <div class="flex-1">
+            <p class="text-sm font-bold leading-5">${message}</p>
+            <p class="mt-1 text-xs">${description}</p>
+          </div>
+          <button class="ml-4 flex-shrink-0 p-1">✕</button>
+        </div>`;
+      wrap.querySelector('button').onclick = () => wrap.remove();
+      toastContainer.appendChild(wrap);
+      setTimeout(() => wrap.remove(), 5000);
+    }
+
+    function calcolaUscita() {
+      if (!entrata.value || !inizioPausa.value || !finePausa.value) {
+        showToast('error', 'Compila tutti i campi obbligatori', 'Entrata, inizio pausa e fine pausa sono richiesti');
+        result.classList.add('hidden');
+        return;
+      }
+
+      if (![entrata.value, inizioPausa.value, finePausa.value].every(isValidTime)) {
+        showToast('error', 'Formato orario non valido', 'Assicurati che tutti gli orari siano nel formato HH:MM (es. 13:30)');
+        result.classList.add('hidden');
+        return;
+      }
+
+      const entrataMin = toMinutes(entrata.value);
+      const inizioPausaMin = toMinutes(inizioPausa.value);
+      const finePausaMin = toMinutes(finePausa.value);
+
+      if (finePausaMin < inizioPausaMin) {
+        showToast('error', 'Intervallo pausa non valido', 'La fine pausa non può essere precedente all\'inizio pausa.');
+        result.classList.add('hidden');
+        return;
+      }
+
+      const durataPausaReale = finePausaMin - inizioPausaMin;
+      const durataPausaEffettiva = Math.max(30, durataPausaReale);
+      const minutiPermessoDaPausa = Math.max(0, durataPausaReale - 90);
+      const minutiPermessoDaOrario = Math.max(0, finePausaMin - (14 * 60 + 30));
+      const minutiPermesso = Math.max(minutiPermessoDaPausa, minutiPermessoDaOrario);
+      const uscitaMin = entrataMin + 480 + durataPausaEffettiva;
+      const uscitaOrario = toTimeString(uscitaMin);
+
+      uscitaText.textContent = uscitaOrario;
+      pausaText.textContent = `Pausa considerata: ${durataPausaEffettiva} min`;
+      permessoText.textContent = `${minutiPermesso} minuti`;
+      if (minutiPermesso > 0) permessoBox.classList.remove('hidden');
+      else permessoBox.classList.add('hidden');
+      result.classList.remove('hidden');
+
+      showToast('success', 'Calcolo completato', `L'orario di uscita previsto è ${uscitaOrario}`);
+    }
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      calcolaUscita();
+    });
+
+    btnReset.addEventListener('click', function() {
+      entrata.value = '';
+      inizioPausa.value = '';
+      finePausa.value = '';
+      result.classList.add('hidden');
+      toastContainer.innerHTML = '';
+    });
+  </script>
+</body>
+</html>
